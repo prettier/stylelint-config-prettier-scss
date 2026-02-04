@@ -1,39 +1,36 @@
 'use strict';
 
 const scssConfig = require('./index');
-const stylelint = require('stylelint');
 const { resolve } = require('path');
 
 const { hasOwnProperty } = Object.prototype;
 
-function check(path) {
+async function check(path) {
+	const { default: stylelint } = await import('stylelint');
 	const resolvedPath = resolve(process.cwd(), path || '');
+	const config = await stylelint.resolveConfig(resolvedPath);
 
-	return stylelint.resolveConfig(resolvedPath).then((config) => {
-		const prettierRules = {
-			...scssConfig.rules,
-		};
-		const configRules = config.rules;
-		const conflictingRules = [];
+	const prettierRules = {
+		...scssConfig.rules,
+	};
+	const configRules = config.rules;
+	const conflictingRules = [];
 
-		function isEmpty(value) {
-			return (
-				value === null || (Array.isArray(value) && value.length === 0)
-			);
+	function isEmpty(value) {
+		return value === null || (Array.isArray(value) && value.length === 0);
+	}
+
+	Object.keys(prettierRules).forEach((rule) => {
+		if (
+			hasOwnProperty.call(configRules, rule) &&
+			!isEmpty(configRules[rule]) &&
+			configRules[rule][0] !== prettierRules[rule]
+		) {
+			conflictingRules.push(rule);
 		}
-
-		Object.keys(prettierRules).forEach((rule) => {
-			if (
-				hasOwnProperty.call(configRules, rule) &&
-				!isEmpty(configRules[rule]) &&
-				configRules[rule][0] !== prettierRules[rule]
-			) {
-				conflictingRules.push(rule);
-			}
-		});
-
-		return conflictingRules.length ? conflictingRules : null;
 	});
+
+	return conflictingRules.length ? conflictingRules : null;
 }
 
 exports.check = check;
